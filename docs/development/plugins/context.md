@@ -42,11 +42,62 @@ Use the actual `provider_id` and `model_id` from a configured model reference. `
 
 Disabling a provider prevents new calls through clients obtained from its manager, including previously cached clients. Handle missing default models and unavailable providers when obtaining clients.
 
+### Select the default LLM for a session
+
+```python
+session = await self.ctx.session_mgr.resolve_session(session_id, include_content=False)
+llm = self.ctx.get_default_llm_client(session=session)
+```
+
+When a session is supplied, its `data.llm_model` override takes precedence; an unset override uses the global default. An unavailable override raises instead of silently falling back. Load stored metadata from the session manager: a `Session` attached to an incoming event may contain only routing information.
+
+`await resolve_session(target, include_content=False)` loads only metadata for a SID or internal ID; `include_content` defaults to `True`. Passing a `Session` returns it unchanged without reloading. An unknown valid SID returns a routing object without creating a database record; an unknown internal ID raises `ValueError`.
+
 ## Running and steering agents
 
 - `await self.ctx.run_agent(prompt, tools=...)` runs an independent agent in a fresh conversation and returns its final `LLMResponse`. When `model_group` is omitted, it uses the default LLM and raises `ValueError` if no default LLM is available. Pass tools as a `ToolSet` or a sequence of tool instances. Execution failures or a missing final reply raise `RuntimeError`.
 - `self.ctx.create_agent_executor(...)` returns a `PluginAgentExecutor` for workflows that need to configure their own request, hooks, or execution settings. Start execution separately.
 - `self.ctx.steer_main_agent(target, message)` queues an instruction for the next model request in the session's active IM turn. Call it from the workflow event loop. The target can be a `Session`, SID, or internal ID. `True` means the instruction was accepted. `False` means there was no unique active turn accepting instructions.
+
+## Register plugin subagent presets
+
+Import `SubAgentPreset` from `core.plugin` and call the async registration API during the plugin's `initialize()`. This example uses instructions without exposing tools:
+
+```python
+from core.plugin import BasePlugin, SubAgentPreset
+
+
+class MyPlugin(BasePlugin):
+    async def initialize(self):
+        preset = await self.ctx.register_subagent(SubAgentPreset(
+            name="my_plugin_reviewer",
+            description="Review a draft and report specific improvements.",
+            instruction_source="custom",
+            instruction="Review the supplied draft. Return concise, actionable feedback.",
+            max_steps=8,
+            tool_mode="custom",
+            tools=[],
+        ))
+        self.preset_id = preset["id"]
+```
+
+| Field | Behavior |
+| --- | --- |
+| `name`, `description` | Name and purpose; the name must be unique across all presets. |
+| `instruction_source` | `persona` (default), `custom`, or `mixed`; mixed mode appends custom instructions after the persona. |
+| `persona_id`, `instruction` | Persona selection and custom instructions. An unset persona uses the currently active persona. |
+| `model` | Optional internal model reference in `provider_id:model_id` format. |
+| `max_steps` | Maximum execution steps; the default `-1` means no step limit. |
+| `tool_mode`, `tools` | `inherit` inherits tools, `exclude` removes listed tools, and `custom` selects only listed tools. `tools` accepts tool names or `BaseTool` instances. |
+| `exclude_tools_from_main` | Defaults to `False`; when enabled, removes the preset's selected tools from the parent session's main-agent tool set. |
+| `skills`, `enabled` | Skill names and enabled state; defaults are an empty list and `True`. |
+| `scope` | `None` allows all sessions, `{"allow": [SID]}` allows only listed sessions, and `{"deny": [SID]}` excludes listed sessions. |
+
+`BaseTool` instances are runtime bindings private to this preset rather than globally registered tools. Use `tool_mode="custom"` and supply instances in `tools` for private capabilities. Tools and Skills still respect parent-session permissions; built-in Agent tools also respect their plugin's enabled-tool configuration. To let users choose scope, add a `multi_select` field with `source="session"` to the plugin schema and convert its configuration into `scope`.
+
+Registering the same name again from the same plugin updates settings and scope. The returned dictionary includes `id`. Plugin presets are read-only in WebUI and are not persisted as user presets. Plugin shutdown removes them; register them again during initialization after a restart. A name conflict with another preset raises `ValueError`.
+
+Call `await self.ctx.unregister_subagent(self.preset_id)` only to withdraw a preset while the plugin remains running. It returns `False` if already absent and raises `PermissionError` for a user preset or another plugin's preset. Unregistering retains existing subagent sessions and does not interrupt running turns; later turns require the preset to be available again. Normally, no duplicate unregister call is needed in `terminate()`.
 
 ## Get Embedding Client
 
@@ -134,6 +185,24 @@ The current stable release returns `MessageHistoryPage`, whose `messages` contai
 - `get_linked_memory(record)`: returns a retained linked context entry, or `None` when context was trimmed or no link exists.
 
 Use `await self.ctx.send_message_chain(session_id, chain)` for unified delivery and history handling. The result's `history_id` is the internal archive ID, while `message_id` is the platform ID. Context uses `_extra.llm_message_id` for linking; these identities are not interchangeable.
+
+### Search and anchor-reading APIs
+
+```python
+page = await self.ctx.message_history.search_messages(
+    session_id, query="release notes", direction="incoming", limit=20,
+)
+if page.messages:
+    context = await self.ctx.message_history.read_messages(
+        session_id, message_id=page.messages[0].id, before=10, after=10,
+    )
+```
+
+`search_messages()` returns `MessageHistoryPage`. All whitespace-separated terms must match, case-insensitively. `query` must contain a non-whitespace term and be at most 200 characters. Optional `author` is an exact author ID; `direction` is `incoming` or `outgoing`; `limit` is 1–200 with a default of 20. Keep other conditions unchanged when continuing with `cursor=page.next_cursor`.
+
+The Python API accepts integer Unix timestamps for `sent_after` and `sent_before`, excluding boundaries; the LLM-facing tools instead accept datetime strings. `read_messages()` requires an internal archive `message_id`, not a platform ID. `before` and `after` each accept 0–50, defaulting to 10 and excluding the anchor. Omitting the ID starts from the latest message; an unknown specified ID raises `ValueError`.
+
+`read_messages()` returns a dictionary containing chronological archive snapshots in `messages`, plus `anchor_id`, `has_more_before`, and `has_more_after`, rather than a `MessageHistoryPage`. These service APIs do not apply the session tools' cross-session authorization on a plugin's behalf; plugins must check access themselves.
 
 ## Data Storage
 
