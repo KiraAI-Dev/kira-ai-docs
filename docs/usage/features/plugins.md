@@ -79,9 +79,25 @@ Use a narrow scope for capabilities that access files, external services, or pri
 
 Open **Add-ons → Subagents** and create an enabled preset. Give it a name and purpose so the main agent can select it. You can also set a model, system prompt or persona, maximum steps, and which tools and Skills the preset can use. Tool and Skill access is checked against the parent session. Use **Scope → Subagent Presets** to limit where each preset is available. The parent session receives a notice when a delegated turn finishes.
 
+System instructions can come from a persona, custom text, or mixed mode. Mixed mode appends custom instructions after the persona. Unavailable preset tools are skipped; custom selections still respect the Agent plugin's enabled-tool configuration and parent-session permissions.
+
+The list may also include read-only presets labeled with their source plugin. Change their settings through that plugin. They exist only while registered: stopping the plugin removes its presets and runtime tool bindings, while retaining existing subagent sessions and allowing running turns to finish. See [Register plugin subagent presets](../../development/plugins/context#register-plugin-subagent-presets) for the developer API.
+
 ## Session tool permissions
 
-In **Add-ons → Plugins**, open the configuration for `kira_session_plugin`. You can enable or disable `session_view` and `get_message_history` independently. An enabled tool can read the current session. For cross-session reads, both the calling-session and target-session policies must allow the request, and the target must also pass its adapter's access rules. The default empty caller allowlist disables cross-session reading.
+In **Add-ons → Plugins**, open the configuration for `kira_session_plugin`. You can enable or disable `session_view` separately; the history-tool switch controls both `search_messages` and `read_messages`, replacing the former `get_message_history`. An enabled tool can read the current session. For cross-session reads, both the calling-session and target-session policies must allow the request, and the target must also pass its adapter's access rules. The default empty caller allowlist disables cross-session reading.
+
+### Search and read history
+
+`search_messages` searches retained local messages without fetching platform history. Every whitespace-separated term must match, case-insensitively. Filters include author ID, incoming/outgoing direction, and send time. Results are newest first and include internal message IDs and a pagination cursor.
+
+Pass an internal ID to `read_messages` to read the anchor and its neighbors in chronological order. Each side accepts 0–50 messages, with 10 as the default. Omitting the ID starts from the latest message. Do not pass a platform message ID; keep the same target for cross-session reads. Reading neighbors does not retain the search's keyword, author, or direction filters.
+
+### Cross-session sending limits
+
+In the plugin's **Cross-session Sending** configuration, `max_transfers` defaults to 8 and `repeat_window_seconds` to 300 seconds. Parallel branches share the chain budget, and admitted failed or cancelled deliveries also consume it. Real user input starts a new chain. Returning to a previous session is allowed, but repeating the same source, target, and handoff description within the window is blocked; whitespace is normalized for comparison. Failed deliveries can be retried within the budget.
+
+Each attempt is recorded in project logs as `session_handoff`, including the full handoff description and outcome for troubleshooting.
 
 ## Troubleshooting
 

@@ -28,12 +28,18 @@ The frontmatter `name` and `description` are required. Keep the description spec
 
 ## Add and manage Skills
 
-1. Open **Plugins** in WebUI and select the **Skills** tab.
+1. Open **Add-ons** in WebUI and select the **Skills** tab.
 2. Click **Upload**, choose a `.zip` archive containing a Skill directory, and confirm the upload.
 3. Click **Refresh** to rescan `data/skills/` after adding or changing files manually.
 4. Use the switch on a Skill card to enable or disable it.
 
 The same page can export a Skill as a ZIP archive or delete it. Uploading a Skill whose directory name already exists is rejected; export or rename the existing Skill first if you need to preserve it.
+
+## Preview and edit files
+
+Open a Skill's details to inspect its description, preview `SKILL.md`, browse directory files, and download files. Online editing supports UTF-8 text files up to 2 MiB. Download binary, non-UTF-8, or larger files to work with them locally.
+
+Keep valid YAML frontmatter in `SKILL.md`, with non-empty string values for `name` and `description`. You can edit the description and instructions, but cannot change `name`, which preserves existing configuration and references. If another operation changes a file during editing, saving reports a conflict; copy your changes, reopen the file, and merge them. Save your changes or confirm discarding them before switching files or closing details.
 
 ## Scope and behavior
 

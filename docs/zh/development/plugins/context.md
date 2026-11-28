@@ -42,11 +42,62 @@ llm = self.ctx.get_llm_client(model_uuid=f"{provider_id}:{model_id}")
 
 提供商停用后，通过管理器获取的客户端不能发起新的调用，包括之前已缓存的客户端。获取默认客户端时应考虑未配置模型或提供商不可用的情况。
 
+### 按会话选择默认 LLM
+
+```python
+session = await self.ctx.session_mgr.resolve_session(session_id, include_content=False)
+llm = self.ctx.get_default_llm_client(session=session)
+```
+
+传入会话时，优先使用该会话 `data.llm_model` 中的模型覆盖，未设置时使用全局默认。覆盖指向不可用模型时抛出异常，不会静默回退。请从会话管理器加载已保存的元数据；消息事件中的 `Session` 可能只有路由信息。
+
+`await resolve_session(target, include_content=False)` 可只加载元数据，目标支持 SID 或内部 ID；默认 `include_content=True`。传入 `Session` 对象时原样返回，不会重新加载。不存在的合法 SID 返回路由对象，不创建数据库记录；不存在的内部 ID 抛出 `ValueError`。
+
 ## 运行独立代理与补充主代理指令
 
 - `await self.ctx.run_agent(prompt, tools=...)` 在新会话中运行独立代理，并返回最终的 `LLMResponse`。省略 `model_group` 时使用全局默认 LLM。若没有可用的默认 LLM，则抛出 `ValueError`。工具可传入 `ToolSet` 或工具实例序列。执行失败或缺少最终回复时会抛出 `RuntimeError`。
 - `self.ctx.create_agent_executor(...)` 返回 `PluginAgentExecutor`，适用于需要自定义请求、Hook 或执行设置的工作流。创建执行器后需另行启动执行。
 - `self.ctx.steer_main_agent(target, message)` 将补充指令排入该会话当前 IM 轮次的下一次模型请求。请在工作流事件循环中调用，目标可为 `Session`、SID 或内部 ID。返回 `True` 表示指令已入队，返回 `False` 表示没有唯一且仍接受指令的活动轮次。
+
+## 注册插件子代理预设
+
+从 `core.plugin` 导入 `SubAgentPreset`，在插件 `initialize()` 中调用异步注册接口。以下预设只使用提示词，不开放工具：
+
+```python
+from core.plugin import BasePlugin, SubAgentPreset
+
+
+class MyPlugin(BasePlugin):
+    async def initialize(self):
+        preset = await self.ctx.register_subagent(SubAgentPreset(
+            name="my_plugin_reviewer",
+            description="Review a draft and report specific improvements.",
+            instruction_source="custom",
+            instruction="Review the supplied draft. Return concise, actionable feedback.",
+            max_steps=8,
+            tool_mode="custom",
+            tools=[],
+        ))
+        self.preset_id = preset["id"]
+```
+
+| 字段 | 行为 |
+| --- | --- |
+| `name`、`description` | 名称和用途；名称必须在所有预设中唯一。 |
+| `instruction_source` | `persona`（默认）、`custom` 或 `mixed`；混合模式在人设后追加自定义指令。 |
+| `persona_id`、`instruction` | 指定人设和自定义指令；未指定人设时使用当前启用的人设。 |
+| `model` | 可选的 `provider_id:model_id` 内部模型引用。 |
+| `max_steps` | 最大执行步数，默认 `-1` 表示不设步数上限。 |
+| `tool_mode`、`tools` | `inherit` 继承工具，`exclude` 排除列表中的工具，`custom` 仅选择列表中的工具。`tools` 接受工具名称或 `BaseTool` 实例。 |
+| `exclude_tools_from_main` | 默认 `False`；开启后，将该预设选中的工具从父会话主代理的工具集中排除。 |
+| `skills`、`enabled` | Skill 名称列表和启用状态；默认空列表、`True`。 |
+| `scope` | `None` 表示所有会话，`{"allow": [SID]}` 仅允许所列会话，`{"deny": [SID]}` 排除所列会话。 |
+
+`BaseTool` 实例是仅供该预设使用的运行时绑定，不会全局注册；需要私有工具时使用 `tool_mode="custom"` 并将实例传入 `tools`。工具和 Skills 仍受父会话权限约束，Agent 内置工具还受其插件启用配置约束。若允许用户选择作用域，可在插件 schema 中使用 `multi_select` 配合 `source="session"`，将配置转换为 `scope` 传入。
+
+同一插件以相同名称再次注册会更新预设设置和作用域，返回的字典包含 `id`。预设在 WebUI 中只读，不持久化为用户预设；插件停止时自动移除，重启后必须在初始化时重新注册。名称与其他预设冲突时抛出 `ValueError`。
+
+仅在插件仍运行但需要主动撤回预设时调用 `await self.ctx.unregister_subagent(self.preset_id)`。已不存在时返回 `False`；尝试移除用户或其他插件的预设时抛出 `PermissionError`。注销保留已有子代理会话，不中断正在执行的轮次；后续轮次需要对应预设重新可用。通常无需在 `terminate()` 中重复注销。
 
 ## 获取 Embedding 客户端
 
@@ -134,6 +185,24 @@ next_cursor = page.next_cursor
 - `get_linked_memory(record)`：返回仍保留的关联上下文条目；上下文已裁剪或没有关联时返回 `None`。
 
 通过 `await self.ctx.send_message_chain(session_id, chain)` 发送可经过统一投递与历史流程。结果中的 `history_id` 是内部存档 ID，`message_id` 是平台消息 ID；上下文中的 `_extra.llm_message_id` 则用于关联，三者不可混用。
+
+### 搜索与锚点读取 API
+
+```python
+page = await self.ctx.message_history.search_messages(
+    session_id, query="release notes", direction="incoming", limit=20,
+)
+if page.messages:
+    context = await self.ctx.message_history.read_messages(
+        session_id, message_id=page.messages[0].id, before=10, after=10,
+    )
+```
+
+`search_messages()` 返回 `MessageHistoryPage`；关键词按空白分词并全部匹配，不区分大小写。`query` 必须含非空白内容，最长 200 字符。可选 `author` 是精确发送者 ID，`direction` 为 `incoming` 或 `outgoing`，`limit` 为 1–200（默认 20）。通过 `cursor=page.next_cursor` 继续分页时保持其他条件不变。
+
+Python API 的 `sent_after`、`sent_before` 是整数 Unix 时间戳，且不包含边界；与面向 LLM 的同名工具接受日期时间字符串不同。`read_messages()` 的 `message_id` 是内部存档 ID，不能使用平台消息 ID。`before` 和 `after` 各为 0–50，默认 10，不含锚点；省略 ID 时从最新消息开始，指定 ID 不存在时抛出 `ValueError`。
+
+`read_messages()` 返回字典，包含按存档顺序从旧到新排列的 `messages` 快照、`anchor_id`、`has_more_before`、`has_more_after`，不是 `MessageHistoryPage`。这些服务接口不会替调用插件执行会话工具的跨会话授权，插件应自行检查访问权限。
 
 ## 数据存储
 
