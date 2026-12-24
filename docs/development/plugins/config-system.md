@@ -45,6 +45,8 @@ class MyPlugin(BasePlugin):
 
 `string`, `integer` and `float` fields render as a dropdown when an `options` list is provided, and as a plain input otherwise. If `default` is not one of the options, the first option is used instead.
 
+To translate single-select labels, add a key such as `"option.auto"` directly under each language in `locales`. The dot is part of the key. In the `mode` example below, selecting **Automatic** saves `"auto"` in any language. If a translation is missing, the WebUI looks for the same key on the field itself, then displays the original value. Static `multi_select` options currently display their raw values.
+
 ### Dynamic Select Sources
 
 `multi_select` can load its candidates dynamically via `source` instead of a static `options` list:
@@ -89,6 +91,18 @@ class MyPlugin(BasePlugin):
     "name": "Mode",
     "default": "auto",
     "options": ["auto", "manual", "disabled"],
+    "locales": {
+      "en": {
+        "option.auto": "Automatic",
+        "option.manual": "Manual",
+        "option.disabled": "Disabled"
+      },
+      "zh": {
+        "option.auto": "自动",
+        "option.manual": "手动",
+        "option.disabled": "禁用"
+      }
+    },
     "hint": "Operating mode"
   },
   "target_session": {

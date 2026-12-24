@@ -45,6 +45,8 @@ class MyPlugin(BasePlugin):
 
 `string`、`integer`、`float` 在提供 `options` 列表时渲染为下拉选择框，否则为普通输入框。如果 `default` 不在 `options` 中，则使用第一个选项。
 
+单选下拉框的选项可以在 `locales` 的各语言下用 `"option.选项值"` 设置显示文本，点号是键名的一部分。以下方的 `mode` 为例，选择“自动”或“Automatic”保存的都是 `"auto"`。当前语言缺少翻译时，WebUI 会先查找字段自身的同名键，再回退到原始选项值。`multi_select` 的静态选项目前直接显示原始值。
+
 ### 动态选项来源
 
 `multi_select` 可通过 `source` 动态加载候选项，替代静态 `options` 列表：
@@ -89,6 +91,18 @@ class MyPlugin(BasePlugin):
     "name": "模式",
     "default": "auto",
     "options": ["auto", "manual", "disabled"],
+    "locales": {
+      "en": {
+        "option.auto": "Automatic",
+        "option.manual": "Manual",
+        "option.disabled": "Disabled"
+      },
+      "zh": {
+        "option.auto": "自动",
+        "option.manual": "手动",
+        "option.disabled": "禁用"
+      }
+    },
     "hint": "运行模式"
   },
   "target_session": {
