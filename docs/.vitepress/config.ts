@@ -73,12 +73,13 @@ export default defineConfig({
             text: 'Deployment',
             collapsed: false,
             items: [
+              { text: 'Deploy with Launcher', link: '/deployment/launcher' },
+              { text: 'Install with AI', link: '/deployment/ai' },
               { text: 'Deploy on Windows', link: '/deployment/windows' },
               { text: 'Deploy on Linux', link: '/deployment/linux' },
               { text: 'Deploy with Docker', link: '/deployment/docker' },
               { text: 'Deploy on Termux', link: '/deployment/termux' },
               { text: 'Deploy on Android', link: '/deployment/android' },
-              { text: 'Deploy with Launcher', link: '/deployment/launcher' },
             ]
           },
           {
@@ -195,12 +196,13 @@ export default defineConfig({
             text: '部署',
             collapsed: false,
             items: [
+              { text: '启动器部署', link: '/zh/deployment/launcher' },
+              { text: 'AI 辅助部署', link: '/zh/deployment/ai' },
               { text: 'Windows 部署', link: '/zh/deployment/windows' },
               { text: 'Linux 部署', link: '/zh/deployment/linux' },
               { text: 'Docker 部署', link: '/zh/deployment/docker' },
               { text: 'Termux 部署', link: '/zh/deployment/termux' },
               { text: 'Android 部署', link: '/zh/deployment/android' },
-              { text: '启动器部署', link: '/zh/deployment/launcher' },
             ]
           },
           {

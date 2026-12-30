@@ -1,5 +1,7 @@
 # Docker Deployment
 
+<AiInstall method="docker" />
+
 Docker is a convenient way to deploy KiraAI and is recommended for production environments.
 
 ## Environment Requirements
