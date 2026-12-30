@@ -12,8 +12,8 @@ export const messages = {
     autoPrompt: 'Read {url} and follow the guide to install, start and verify KiraAI.',
     localPrompt: 'Read {url} and install KiraAI locally from source, then start and verify it.',
     dockerPrompt: 'Read {url} and deploy, start and verify KiraAI with Docker.',
-    windowsPrompt: 'Read {url} and install, start and verify KiraAI on Windows.',
-    linuxPrompt: 'Read {url} and install, start and verify KiraAI on Linux.',
+    windowsPrompt: 'Read {url} and install KiraAI locally from source on Windows, then start and verify it.',
+    linuxPrompt: 'Read {url} and install KiraAI locally from source on Linux, then start and verify it.',
     termuxPrompt: 'Read {url} and install, start and verify KiraAI on Termux.',
   },
   zh: {
@@ -29,8 +29,8 @@ export const messages = {
     autoPrompt: '请阅读 {url} 并按照其中的指引帮我安装、启动和验证 KiraAI。',
     localPrompt: '请阅读 {url} 并帮我在本地从源码安装、启动和验证 KiraAI。',
     dockerPrompt: '请阅读 {url} 并帮我使用 Docker 部署、启动和验证 KiraAI。',
-    windowsPrompt: '请阅读 {url} 并帮我在 Windows 上安装、启动和验证 KiraAI。',
-    linuxPrompt: '请阅读 {url} 并帮我在 Linux 上安装、启动和验证 KiraAI。',
+    windowsPrompt: '请阅读 {url} 并帮我在 Windows 上从源码安装 KiraAI，然后启动并验证。',
+    linuxPrompt: '请阅读 {url} 并帮我在 Linux 上从源码安装 KiraAI，然后启动并验证。',
     termuxPrompt: '请阅读 {url} 并在 Termux 上帮我安装、启动和验证 KiraAI。',
   },
 }
