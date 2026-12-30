@@ -1,5 +1,7 @@
 # Windows部署
 
+<AiInstall method="windows" />
+
 本指南将帮助您在Windows系统上部署KiraAI。
 
 ## 系统要求

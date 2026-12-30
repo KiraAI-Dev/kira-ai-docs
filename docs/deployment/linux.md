@@ -1,5 +1,7 @@
 # Linux Deployment
 
+<AiInstall method="linux" />
+
 This guide will help you deploy KiraAI on Linux systems.
 
 ## Environment Requirements

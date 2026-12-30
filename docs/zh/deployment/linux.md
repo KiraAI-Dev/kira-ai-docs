@@ -1,5 +1,7 @@
 # Linux部署
 
+<AiInstall method="linux" />
+
 本指南将帮助您在Linux系统上部署KiraAI。
 
 ## 环境要求

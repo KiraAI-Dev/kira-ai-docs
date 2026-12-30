@@ -1,5 +1,7 @@
 # Docker 部署
 
+<AiInstall method="docker" />
+
 Docker是部署KiraAI的便捷方式，推荐在生产环境使用。
 
 ## 环境要求

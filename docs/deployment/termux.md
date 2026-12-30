@@ -1,5 +1,7 @@
 # Termux Deployment
 
+<AiInstall method="termux" />
+
 :::tip Community Contribution
 This deployment guide was contributed by the community
 :::

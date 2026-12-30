@@ -1,5 +1,7 @@
 # Windows Deployment
 
+<AiInstall method="windows" />
+
 This guide will help you deploy KiraAI on Windows systems.
 
 ## System Requirements

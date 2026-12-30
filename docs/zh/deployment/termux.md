@@ -1,5 +1,7 @@
 # Termux部署
 
+<AiInstall method="termux" />
+
 :::tip 社区贡献
 本部署方式由社区贡献
 :::
